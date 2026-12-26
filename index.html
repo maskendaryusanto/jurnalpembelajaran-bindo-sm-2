@@ -37,7 +37,7 @@ label{display:block;margin-top:8px;font-size:12px;color:var(--n);font-weight:600
  tr{break-inside:avoid}
 }
 </style><style id="hal"></style></head><body>
-<div id="lg"><img src="logo.png" alt="Logo"><h3>Jurnal &amp; Penilaian BIN</h3><div>SMA Negeri 1 Pronojiwo</div><label>Username</label><input id="u" autocomplete="username"><label>Kata sandi</label><input id="p" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')masuk()"><p><button class="b" onclick="masuk()">Masuk</button></p></div>
+<form id="lg" onsubmit="event.preventDefault();masuk()"><img src="logo.png" alt="Logo"><h3>Jurnal &amp; Penilaian BIN</h3><div>SMA Negeri 1 Pronojiwo</div><label>Username</label><input id="u" autocomplete="username"><label>Kata sandi</label><input id="p" type="password" autocomplete="current-password"><p><button class="b" type="submit">Masuk</button></p></form>
 <div id="ap" hidden>
 <div id="tepi" onmouseenter="menu(true)"></div>
 <aside id="nv" onmouseleave="menu(false)"></aside>
@@ -45,7 +45,7 @@ label{display:block;margin-top:8px;font-size:12px;color:var(--n);font-weight:600
 <main id="v"></main></div>
 <div id="m" hidden><div id="f"></div></div>
 <script>
-const API='https://script.google.com/macros/s/AKfycbwF4H3eFQReNZxvuvjRapImEbj1wlmsge9qY98dcJ09OEtxiUpOXWIkmHMMr--I94w/exec';
+const API='https://script.google.com/macros/s/AKfycbzDCaL6P3aT6uviPLCcXDJSlVaiewBWY5kF6iZ_tH-y1Sfytd0_D1qNkLal15rzqeI/exec';
 const KLS=['X-1','X-2','X-3','X-4','X-5','X-6','XII-5','XII-6'];
 const HARI=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 const BAB=['Bab 1','Bab 2','Bab 3','Bab 4','Bab 5','Bab 6'];
@@ -83,6 +83,7 @@ async function muatProfil(){PRO=(await ambil('atur')).pop()||{}}
 
 async function masuk(){
  const r=await run('login',$('u').value,$('p').value);if(!r)return alert('Username atau kata sandi salah');
+ if(!r.user)return alert('Apps Script masih memakai Code.gs versi lama.\n\nTempel Code.gs dan Panduan.gs yang baru, lalu Terapkan > Kelola deployment > Edit > Versi baru.');
  T=r.token;USER=r.user;$('lg').hidden=true;$('ap').hidden=false;
  await Promise.all([muatSiswa(),muatProfil()]);
  SIS.forEach(s=>{if(s.kelas&&!KLS.includes(s.kelas))KLS.push(s.kelas)});
