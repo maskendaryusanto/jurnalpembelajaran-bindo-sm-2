@@ -21,6 +21,12 @@ input,select,textarea{padding:7px;border:1px solid #b6c8e4;border-radius:8px;fon
 th,td{padding:6px 9px;border-bottom:1px solid #dfe6f1;text-align:left;vertical-align:top}th{background:var(--l);color:var(--n)}
 .doc table{margin:10px 0}.doc th,.doc td{border:1px solid #9aa9c0}.doc h1{font-size:17px;color:var(--n)}
 .m{color:#c81e1e;font-weight:700}
+.st{font-weight:700}.st option{background:#fff;color:#000}
+.st.hadir{background:#1d5fd1;border-color:#1d5fd1;color:#fff}.st.izin{background:#f97316;border-color:#f97316;color:#111}
+.st.sakit{background:#fde047;border-color:#eab308;color:#111}.st.alpa{background:#d92d20;border-color:#d92d20;color:#fff}
+.st option[value=hadir]{background:#1d5fd1;color:#fff}.st option[value=izin]{background:#f97316;color:#111}
+.st option[value=sakit]{background:#fde047;color:#111}.st option[value=alpa]{background:#d92d20;color:#fff}
+#tunggu{position:fixed;z-index:9;left:50%;bottom:24px;transform:translateX(-50%);background:var(--g);color:var(--n);font-weight:700;padding:10px 20px;border-radius:24px;box-shadow:0 4px 18px #0008}
 #m{position:fixed;inset:0;z-index:5;background:#000a;display:flex;align-items:center;justify-content:center;padding:12px}
 #f{background:#fff;border-radius:14px;padding:18px;width:430px;max-width:100%;max-height:90vh;overflow:auto;border-top:5px solid var(--g)}
 label{display:block;margin-top:8px;font-size:12px;color:var(--n);font-weight:600}
@@ -41,11 +47,12 @@ label{display:block;margin-top:8px;font-size:12px;color:var(--n);font-weight:600
 <div id="ap" hidden>
 <div id="tepi" onmouseenter="menu(true)"></div>
 <aside id="nv" onmouseleave="menu(false)"></aside>
-<header><button id="burger" onclick="menu()" aria-label="Menu">☰</button><img src="logo.png" alt=""><b>Jurnal &amp; Penilaian Bahasa Indonesia<small>SMA Negeri 1 Pronojiwo</small></b><span id="nm"></span><button class="b a" onclick="location.reload()">Keluar</button></header>
+<header><button id="burger" onclick="menu()" aria-label="Menu">☰</button><img src="logo.png" alt=""><b>Jurnal &amp; Penilaian Bahasa Indonesia<small>SMA Negeri 1 Pronojiwo</small></b><span id="nm"></span><button class="b" onclick="segarkan()" title="Ambil data terbaru dari spreadsheet">↻</button><button class="b a" onclick="location.reload()">Keluar</button></header>
 <main id="v"></main></div>
 <div id="m" hidden><div id="f"></div></div>
+<div id="tunggu" hidden role="status">⏳ Sedang memproses...</div>
 <script>
-const API='https://script.google.com/macros/s/AKfycbzDCaL6P3aT6uviPLCcXDJSlVaiewBWY5kF6iZ_tH-y1Sfytd0_D1qNkLal15rzqeI/exec';
+const API='https://script.google.com/macros/s/AKfycbyv8pePLlz3bXHKLf8UCEv_GJTEPlnK5RqEIGKwO7JgEMfKArfwGV_uLTBai1uxjQY/exec';
 const KLS=['X-1','X-2','X-3','X-4','X-5','X-6','XII-5','XII-6'];
 const HARI=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 const BAB=['Bab 1','Bab 2','Bab 3','Bab 4','Bab 5','Bab 6'];
@@ -65,31 +72,54 @@ let T,USER,K,D,SIS=[],PRO={},DOK,F={kelas:KLS[0],tgl:'',bln:'',jenis:'Ulangan Ha
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hariIni=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+async function panggil(fn,args){
+ const j=await(await fetch(API,{method:'POST',body:JSON.stringify({fn,args})})).json();if(!j.ok)throw new Error(j.error);return j.data
+}
 let sibuk=0;
 async function run(fn,...args){
- sibuk++;document.body.style.cursor='wait';
- try{const j=await(await fetch(API,{method:'POST',body:JSON.stringify({fn,args})})).json();if(!j.ok)throw new Error(j.error);return j.data}
+ sibuk++;$('tunggu').hidden=false;
+ try{return await panggil(fn,args)}
  catch(e){alert(e.message);throw e}
- finally{if(!--sibuk)document.body.style.cursor=''}
+ finally{if(!--sibuk)$('tunggu').hidden=true}
 }
+// data disimpan sementara (5 menit) supaya pindah menu tidak memanggil server lagi
+let CACHE={};
+const taruh=(k,d)=>CACHE[k]={d,w:Date.now()};
+async function baca(k){
+ const c=CACHE[k];if(c&&Date.now()-c.w<3e5)return c.d;
+ const d=await run('list',T,k);taruh(k,d);return d
+}
+// simpan / hapus: server mengirim balik data terbaru
+async function kirim(fn,k,...args){
+ let d;try{d=await run(fn,T,k,...args)}catch(e){delete CACHE[k];throw e}
+ if(d&&d.head)taruh(k,d);else delete CACHE[k]
+}
+async function muatLatar(){
+ try{const p=await panggil('banyak',[T,['nilai','jurnal','jadwal','bab','pemetaan']]);for(const k in p)if(!CACHE[k])taruh(k,p[k]);if(!DOK)DOK=await panggil('dokumen',[T])}catch(e){}
+}
+async function segarkan(){CACHE={};await muatSiswa();await go(K)}
 // ubah baris sheet menjadi objek dengan nama kolom yang seragam
 function objek(d){const i={};for(const k in POLA)i[k]=d.head.findIndex(h=>POLA[k].test(h));
  return d.rows.map(o=>{const r={id:o.id};d.head.forEach((h,j)=>r[h.toLowerCase()]=o.v[j]);for(const k in i)if(i[k]>=0)r[k]=o.v[i[k]];return r})}
-const ambil=async k=>objek(await run('list',T,k));
+const ambil=async k=>objek(await baca(k));
 const urut=(a,b)=>a.nama.localeCompare(b.nama);
 const siswaKelas=()=>SIS.filter(s=>s.kelas==F.kelas).sort(urut);
 async function muatSiswa(){SIS=await ambil('siswa')}
 async function muatProfil(){PRO=(await ambil('atur')).pop()||{}}
 
+let proses=false;
 async function masuk(){
- const r=await run('login',$('u').value,$('p').value);if(!r)return alert('Username atau kata sandi salah');
+ if(proses)return;proses=true;let r;
+ try{r=await run('login',$('u').value,$('p').value)}finally{proses=false}
+if(!r)return alert('Username atau kata sandi salah');
  if(!r.user)return alert('Apps Script masih memakai Code.gs versi lama.\n\nTempel Code.gs dan Panduan.gs yang baru, lalu Terapkan > Kelola deployment > Edit > Versi baru.');
  T=r.token;USER=r.user;$('lg').hidden=true;$('ap').hidden=false;
+ CACHE={};for(const k in r.data||{})taruh(k,r.data[k]);
  await Promise.all([muatSiswa(),muatProfil()]);
  SIS.forEach(s=>{if(s.kelas&&!KLS.includes(s.kelas))KLS.push(s.kelas)});
  $('nm').textContent=PRO['nama guru']||r.nama;
  $('nv').innerHTML=MENU.map(g=>`<h4>${g[0]}</h4>`+g[1].map(m=>`<button id="n${m[0]}" onclick="go('${m[0]}')">${esc(m[1])}</button>`).join('')).join('');
- cetakSet();go('presensi')
+ cetakSet();await go('presensi');muatLatar()
 }
 function menu(x){$('nv').classList.toggle('buka',x)}
 async function go(k){
@@ -122,13 +152,13 @@ const tabel=(head,rows)=>`<table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join(''
 async function presensi(){
  const k=K,tgl=F.tgl||hariIni(),P=await ambil('presensi'),S=siswaKelas(),lama={};
  P.filter(r=>r.tanggal==tgl&&r.kelas==F.kelas).forEach(r=>lama[r.nama]=String(r.status).toLowerCase());
- hal(k,`<div class="bar">${pKelas()}${pTgl()}<span class="k" style="margin:0">${Object.keys(lama).length?'Sudah tersimpan, menyimpan lagi akan menimpa':'Belum disimpan'}</span></div><div class="w">${tabel(['No','Nama siswa','Keterangan'],S.map((s,i)=>[i+1,esc(s.nama),`<select class="st" data-n="${esc(s.nama)}">${opsi(ST,lama[s.nama]||'hadir')}</select>`]))}</div><p><button class="b a" onclick="simpanPresensi()">Simpan Presensi</button></p>`)
+ hal(k,`<div class="bar">${pKelas()}${pTgl()}<span class="k" style="margin:0">${Object.keys(lama).length?'Sudah tersimpan, menyimpan lagi akan menimpa':'Belum disimpan'}</span></div><div class="w">${tabel(['No','Nama siswa','Keterangan'],S.map((s,i)=>[i+1,esc(s.nama),`<select class="st ${esc(lama[s.nama]||'hadir')}" onchange="this.className='st '+this.value" data-n="${esc(s.nama)}">${opsi(ST,lama[s.nama]||'hadir')}</select>`]))}</div><p><button class="b a" onclick="simpanPresensi()">Simpan Presensi</button></p>`)
 }
 async function simpanPresensi(){
  const tanggal=F.tgl||hariIni();
  const data=[...document.querySelectorAll('.st')].map(e=>({tanggal,kelas:F.kelas,'nama siswa':e.dataset.n,status:e.value}));
  if(!data.length)return alert('Belum ada siswa di kelas ini.');
- await run('upsert',T,'presensi',data,['tanggal','kelas','nama siswa']);alert('Presensi tersimpan.');go(K)
+ await kirim('upsert','presensi',data,['tanggal','kelas','nama siswa']);alert('Presensi tersimpan.');go(K)
 }
 
 /* ---------- input nilai & ujian semester ---------- */
@@ -143,12 +173,12 @@ async function simpanNilai(ujian){
  if(isi.some(e=>e.validity.badInput||(e.value!==''&&(e.value<0||e.value>100))))return alert('Nilai harus 0 sampai 100.');
  const data=isi.filter(e=>e.value!=='').map(e=>({tanggal,kelas:F.kelas,'nama siswa':e.dataset.n,jenis:ujian?UJ:F.jenis,bab:ujian?'':F.bab,nilai:e.value}));
  if(!data.length)return alert('Belum ada nilai yang diisi.');
- await run('upsert',T,'nilai',data,['kelas','nama siswa','jenis','bab']);alert(data.length+' nilai tersimpan.');go(K)
+ await kirim('upsert','nilai',data,['kelas','nama siswa','jenis','bab']);alert(data.length+' nilai tersimpan.');go(K)
 }
 
 /* ---------- tambah / edit / hapus ---------- */
 async function crud(){
- const k=K,d=await run('list',T,CRUD[k]);if(k!=K)return;D=d;
+ const k=K,d=await baca(CRUD[k]);if(k!=K)return;D=d;
  hal(k,`<div class="bar">${CRUD[k]=='jadwal'?'':`<select onchange="F.filter=this.value;tbl()"><option value="">Semua kelas</option>${opsi(KLS,F.filter)}</select>`}<input placeholder="Cari" oninput="F.cari=this.value.toLowerCase();tbl()">${k[0]=='k'?'':'<button class="b a" onclick="frm()">+ Tambah</button>'}</div><div id="rk"></div><div class="w" id="tb"></div>`);tbl()
 }
 function tbl(){
@@ -172,12 +202,12 @@ function isiKelas(e){const s=SIS.find(x=>x.nama==e.value),i=D.head.findIndex(h=>
 function oto(e){const a=$('f'+idx('nilai diagnostik')),b=$('f'+idx('kategori'));if(e.value===''){if(a)a.value='';if(b)b.value='';return}const n=Math.round(e.value/21*1000)/10;if(a)a.value=n;if(b)b.value=n<70?'P':n<=85?'C':'M'}
 async function sim(id){
  const old=id?D.rows.find(r=>r.id==id).v:null;
- await run('save',T,CRUD[K],id,D.head.map((h,i)=>$('f'+i)?$('f'+i).value:(old?old[i]:'')),old);
+ await kirim('save',CRUD[K],id,D.head.map((h,i)=>$('f'+i)?$('f'+i).value:(old?old[i]:'')),old);
  $('m').hidden=true;if(CRUD[K]=='siswa')await muatSiswa();await crud()
 }
 async function hps(id){
  if(!confirm('Hapus data ini? Tindakan tidak bisa dibatalkan.'))return;
- await run('hapus',T,CRUD[K],id,D.rows.find(r=>r.id==id).v);if(CRUD[K]=='siswa')await muatSiswa();await crud()
+ await kirim('hapus',CRUD[K],id,D.rows.find(r=>r.id==id).v);if(CRUD[K]=='siswa')await muatSiswa();await crud()
 }
 
 /* ---------- jadwal & rekap ---------- */
@@ -188,7 +218,7 @@ async function ljadwal(){
 const dalamBulan=r=>!F.bln||String(r.tanggal).startsWith(F.bln);
 const periode=()=>'Kelas '+F.kelas+(F.bln?' · Bulan '+F.bln:'');
 async function rjurnal(){
- const k=K,d=await run('list',T,'jurnal'),J=objek(d).filter(r=>r.kelas==F.kelas&&dalamBulan(r)).sort((a,b)=>String(a.tanggal).localeCompare(b.tanggal));
+ const k=K,d=await baca('jurnal'),J=objek(d).filter(r=>r.kelas==F.kelas&&dalamBulan(r)).sort((a,b)=>String(a.tanggal).localeCompare(b.tanggal));
  const kol=d.head.map(h=>h.toLowerCase()).filter(h=>h!='timestamp'&&!POLA.kelas.test(h));
  hal(k,`<div class="bar">${pKelas()}${pBulan()}${tombolCetak}</div>`+lembar('REKAP JURNAL MENGAJAR · '+periode(),tabel(['No',...kol],J.map((r,i)=>[i+1,...kol.map(h=>esc(r[h]))]))))
 }
@@ -244,9 +274,9 @@ async function atur(){
  <h3>Cetak</h3><label>Ukuran kertas</label><select id="ck">${opsi(['F4','A4'],s.kertas)}</select><label>Orientasi</label><select id="ca">${opsi(['portrait','landscape'],s.arah)}</select><label>Margin (mm)</label><input id="cm" type="number" min="5" max="40" value="${esc(s.margin)}"><p><button class="b a" onclick="simpanCetak()">Simpan Pengaturan Cetak</button></p></div>`)
 }
 async function simpanProfil(){
- const d=await run('list',T,'atur'),o=d.rows[d.rows.length-1];
+ const d=await baca('atur'),o=d.rows[d.rows.length-1];
  const v=d.head.map((h,i)=>{const j=PROFIL.indexOf(h.toLowerCase());return j>=0?$('a'+j).value:o?o.v[i]:''});
- await run('save',T,'atur',o?o.id:0,v,o?o.v:null);await muatProfil();if(PRO['nama guru'])$('nm').textContent=PRO['nama guru'];alert('Profil tersimpan.')
+ await kirim('save','atur',o?o.id:0,v,o?o.v:null);await muatProfil();if(PRO['nama guru'])$('nm').textContent=PRO['nama guru'];alert('Profil tersimpan.')
 }
 function simpanCetak(){try{localStorage.setItem('cetak',JSON.stringify({kertas:$('ck').value,arah:$('ca').value,margin:+$('cm').value||15}))}catch(e){return alert('Browser tidak mengizinkan penyimpanan.')}cetakSet();alert('Pengaturan cetak tersimpan.')}
 </script></body></html>
