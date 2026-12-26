@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jurnal Guru – SMAN 1 Pronojiwo</title><link rel="icon" href="logo.png">
+<style>
+:root{--n:#0b2a5b;--b:#1558b0;--g:#f5c400;--gr:#0a9a55;--l:#e8f0fb}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#1f2937;background:linear-gradient(rgba(8,30,70,.55),rgba(8,30,70,.82)),url(semeru.jpg) center/cover fixed}
+header{background:rgba(8,30,70,.88);backdrop-filter:blur(6px);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:12px;border-bottom:3px solid var(--g)}
+header img{height:46px}header b{flex:1;font-size:16px;letter-spacing:.3px}header small{display:block;font-weight:400;opacity:.8}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px}nav button{border:1px solid rgba(255,255,255,.35);padding:8px 14px;border-radius:20px;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;font:inherit}
+nav button.on{background:var(--g);color:var(--n);border-color:var(--g);font-weight:700}
+main{padding:6px 14px 30px;max-width:1200px;margin:auto}.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+input,select{padding:8px;border:1px solid #b6c8e4;border-radius:8px;font:inherit;width:100%}.bar input,.bar select{width:auto}
+.b{border:0;border-radius:8px;padding:8px 14px;cursor:pointer;background:var(--b);color:#fff;font:inherit}.b.a{background:var(--g);color:var(--n);font-weight:600}.b.r{background:#d92d20}
+.w{overflow:auto;background:rgba(255,255,255,.95);border-radius:12px;max-height:68vh;box-shadow:0 6px 24px #0005}table{border-collapse:collapse;width:100%}
+th,td{padding:7px 10px;border-bottom:1px solid #e3e9f3;text-align:left;white-space:nowrap}th{background:var(--l);color:var(--n);position:sticky;top:0}tr:hover td{background:#f6f9ff}
+#m{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:12px}#f{background:#fff;border-radius:14px;padding:18px;width:430px;max-width:100%;max-height:90vh;overflow:auto;border-top:5px solid var(--g)}
+label{display:block;margin-top:8px;font-size:12px;color:var(--n);font-weight:600}.k{display:inline-block;background:#fff;border-left:5px solid var(--g);padding:6px 12px;margin:0 8px 8px 0;border-radius:6px;font-weight:600;color:var(--n)}
+#lg{max-width:340px;margin:9vh auto;background:rgba(255,255,255,.95);padding:24px;border-radius:16px;text-align:center;box-shadow:0 10px 40px #0007;border-top:5px solid var(--g)}
+#lg img{height:96px}#lg h3{margin:8px 0 2px;color:var(--n)}#lg label,#lg p{text-align:left}#lg .b{width:100%}.say{background:var(--l);border-left:4px solid var(--b);padding:8px;margin:6px 0;border-radius:4px}
+</style></head><body>
+<div id="lg"><img src="logo.png" alt="Logo"><h3>Jurnal &amp; Penilaian BIN</h3><div style="color:#667;margin-bottom:8px">SMA Negeri 1 Pronojiwo</div><label>Username</label><input id="u"><label>Kata sandi</label><input id="p" type="password" onkeydown="if(event.key=='Enter')masuk()"><p><button class="b" onclick="masuk()">Masuk</button></p></div>
+<div id="ap" hidden><header><img src="logo.png" alt=""><b>Jurnal &amp; Penilaian Bahasa Indonesia<small>SMA Negeri 1 Pronojiwo</small></b><span id="nm"></span></header><nav id="nv"></nav><main id="v"></main></div>
+<div id="m"><div id="f"></div></div>
+<script>
+const API='https://script.google.com/macros/s/AKfycbwF4H3eFQReNZxvuvjRapImEbj1wlmsge9qY98dcJ09OEtxiUpOXWIkmHMMr--I94w/exec'; // URL aplikasi web Apps Script (berakhiran /exec)
+const KLS=['X-1','X-2','X-3','X-4','X-5','X-6','XII-5','XII-6'];
+const TAB={siswa:'Siswa',presensi:'Presensi',nilai:'Nilai',jurnal:'Jurnal',bab:'Bab & Tugas',pemetaan:'Pemetaan',panduan:'Panduan'};
+const SEL={'status (hadir/izin/sakit/alpa)':['hadir','izin','sakit','alpa'],'hadir saat pemetaan':['Hadir','S'],'jalur':['','J1','J2','J3'],'kategori':['','P','C','M'],'tuntas sem 1':['','Ya','Belum'],'kelas':KLS};
+const PAN=`<div class="w" style="padding:16px"><h3>Panduan Pemetaan Awal Semester 2</h3>
+<p><b>Alur:</b> 1) Persiapan → 2) Pembukaan 5′ → 3) Angket 10′ → 4) Diagnostik 20′ → 5) Penutup 10′ → 6) Susulan (maks. akhir pekan 2) → 7) Isi menu Pemetaan → 8) Pantau pekan 1–4.</p>
+<div class="say"><b>Ucapkan (pembukaan):</b> “Ini bukan ujian dan tidak memengaruhi nilai rapor. Kalau ada kendala HP, kuota, sinyal, atau baterai, itu biasa dan tidak akan dimarahi. Mohon jawab jujur.”</div>
+<div class="say"><b>Ucapkan (penutup):</b> “Setiap tugas punya dua jalur: website atau lembar cetak. Kalau ada kendala, sampaikan sebelum tenggat. Setiap kelompok saling membantu.”</div>
+<p><b>Kode kendala:</b> A HP tidak ada/rusak · B kuota · C sinyal · D baterai · E sulit memakai website · F motivasi · G waktu · H sulit memahami</p>
+<p><b>Jalur:</b> J1 online · J2 campuran · J3 offline (LKPD cetak)</p>
+<p><b>Kategori</b> (skor diagnostik dari 21, dihitung otomatis): P &lt;70 · C 70–85 · M &gt;85</p>
+<p><b>Siswa tidak hadir:</b> pilih “S” pada Hadir saat pemetaan, beri jalur sementara J2, susulkan tatap muka paling lambat akhir pekan 2. Bila belum bisa masuk &gt;1 pekan, tanyakan 5 pertanyaan akses lewat telepon/WA.</p>
+<p>Skrip lengkap, angket, soal, dan kunci ada di file Word panduan.</p></div>`;
+let T,K,D,F='',Q='',NM=[];const $=id=>document.getElementById(id);
+const run=(fn,...args)=>fetch(API,{method:'POST',body:JSON.stringify({fn,args})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error);return j.data}).catch(e=>{alert(e.message);throw e});
+const ci=n=>D.head.findIndex(h=>h.toLowerCase()==n);
+async function masuk(){const r=await run('login',$('u').value,$('p').value);if(!r)return alert('Username atau kata sandi salah');
+T=r.token;$('lg').hidden=true;$('ap').hidden=false;$('nm').textContent=r.nama;
+$('nv').innerHTML=Object.keys(TAB).map(k=>`<button id="n${k}" onclick="go('${k}')">${TAB[k]}</button>`).join('');go('siswa')}
+async function go(k){K=k;F='';Q='';document.querySelectorAll('nav button').forEach(b=>b.className=b.id=='n'+k?'on':'');
+if(k=='panduan'){$('v').innerHTML=PAN;return}$('v').innerHTML='<div class="k">Memuat...</div>';await reload()}
+async function reload(){D=await run('list',T,K);if(K=='siswa')NM=D.rows.map(o=>[o.v[2],o.v[3]]);draw()}
+function draw(){$('v').innerHTML=`<div class="bar"><select onchange="F=this.value;tbl()"><option value="">Semua kelas</option>${KLS.map(x=>`<option ${x==F?'selected':''}>${x}</option>`).join('')}</select><input placeholder="Cari" value="${Q}" oninput="Q=this.value.toLowerCase();tbl()"><button class="b a" onclick="frm()">+ Tambah</button></div><div id="rk"></div><div class="w" id="tb"></div>`;tbl()}
+function tbl(){const kc=ci('kelas'),pc=ci('password'),rows=D.rows.filter(o=>(!F||o.v[kc]==F)&&(!Q||o.v.join(' ').toLowerCase().includes(Q)));
+$('tb').innerHTML=`<table><tr>${D.head.map(h=>`<th>${h}</th>`).join('')}<th></th></tr>${rows.map(o=>`<tr>${o.v.map((c,i)=>`<td>${i==pc?'••••':c}</td>`).join('')}<td><button class="b" onclick="frm(${o.id})">Edit</button> <button class="b r" onclick="hps(${o.id})">Hapus</button></td></tr>`).join('')}</table>`;
+const c=(n,x)=>rows.filter(o=>o.v[ci(n)]==x).length;
+$('rk').innerHTML=K=='pemetaan'?`<span class="k">Siswa: ${rows.length}</span>`+['J1','J2','J3'].map(x=>`<span class="k">${x}: ${c('jalur',x)}</span>`).join('')+['P','C','M'].map(x=>`<span class="k">${x}: ${c('kategori',x)}</span>`).join('')+`<span class="k">Susulan (S): ${c('hadir saat pemetaan','S')}</span>`:`<span class="k">Jumlah data: ${rows.length}</span>`}
+function frm(id){const o=id?D.rows.find(r=>r.id==id):null,v=o?o.v:[];
+$('f').innerHTML=`<h3 style="margin-top:0;color:var(--n)">${id?'Edit':'Tambah'} data</h3>`+D.head.map((h,i)=>{if(h=='timestamp')return'';const l=h.toLowerCase(),s=SEL[l],x=String(v[i]??(/tanggal/.test(l)&&!id?new Date().toISOString().slice(0,10):'')).replace(/"/g,'&quot;');
+return`<label>${h}</label>`+(s?`<select id="f${i}">${s.map(y=>`<option ${y==x?'selected':''}>${y}</option>`).join('')}</select>`:`<input id="f${i}" value="${x}" ${l=='nama siswa'?'list="nl" onchange="isi()"':''} ${/skor/.test(l)?'oninput="oto()"':''}>`)}).join('')+`<datalist id="nl">${NM.map(n=>`<option value="${n[0]}">`).join('')}</datalist><p><button class="b" onclick="sim(${id||0})">Simpan</button> <button class="b a" onclick="$('m').style.display='none'">Batal</button></p>`;$('m').style.display='flex'}
+function isi(){const m=NM.find(x=>x[0]==document.querySelector('[list=nl]').value),k=ci('kelas');if(m&&k>=0)$('f'+k).value=m[1]}
+function oto(){const s=+$('f'+ci('skor diagnostik')).value;if(isNaN(s))return;const v=Math.round(s/21*1000)/10;$('f'+ci('nilai diagnostik')).value=v;$('f'+ci('kategori')).value=v<70?'P':v<=85?'C':'M'}
+async function sim(id){const old=id?D.rows.find(r=>r.id==id).v:[];await run('save',T,K,id,D.head.map((h,i)=>$('f'+i)?$('f'+i).value:(old[i]||'')));$('m').style.display='none';await reload()}
+async function hps(id){if(!confirm('Hapus data ini? Tindakan tidak bisa dibatalkan.'))return;await run('hapus',T,K,id);await reload()}
+</script></body></html>
