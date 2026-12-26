@@ -36,6 +36,11 @@ label{display:block;margin-top:8px;font-size:12px;color:var(--n);font-weight:600
 .ttd{display:none}
 .kop{display:flex;gap:14px;align-items:center;justify-content:center;border-bottom:3px double #000;margin-bottom:12px;padding-bottom:8px;text-align:center;text-transform:uppercase;font-weight:700}.kop img{height:70px}
 textarea{min-height:64px}
+@media screen{th.tg{white-space:nowrap}}
+th,td{vertical-align:middle}th,.doc th{text-align:center}
+td.tg,.doc td.tg{text-align:center;white-space:nowrap}td.ki{text-align:left}
+th.tg,td.tg{width:1%}th.no,td.no{width:46px}th.ki{min-width:200px}
+td .st{width:140px;text-align:center;text-align-last:center}td .nl{width:110px;text-align:center}
 @media print{
  body{background:#fff;font-size:11pt;color:#000}header,aside,#tepi,.bar,.aksi,h2,.k{display:none!important}
  main{padding:0;max-width:none}.w{box-shadow:none;overflow:visible;background:#fff}.doc{padding:0}
@@ -53,7 +58,7 @@ textarea{min-height:64px}
 <div id="m" hidden><div id="f"></div></div>
 <div id="tunggu" hidden role="status">⏳ Sedang memproses...</div>
 <script>
-const API='https://script.google.com/macros/s/AKfycbz9Cn2-udlf0-uhV8bUwNILF5MCp3mx_J5mOYU4WkQNi4-NlBz-3XCS_TTC_IQSHVc/exec';
+const API='https://script.google.com/macros/s/AKfycbwF4H3eFQReNZxvuvjRapImEbj1wlmsge9qY98dcJ09OEtxiUpOXWIkmHMMr--I94w/exec';
 const KLS=['X-1','X-2','X-3','X-4','X-5','X-6','XII-5','XII-6'];
 const HARI=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 const BAB=['Bab 4','Bab 5','Bab 6'];
@@ -180,7 +185,14 @@ function teksPeriode(data){
  return 'Periode bulan : '+(a==b?`${n(a)} tahun ${y(a)}`:y(a)==y(b)?`${n(a)} s.d. ${n(b)} tahun ${y(a)}`:`${n(a)} tahun ${y(a)} s.d. ${n(b)} tahun ${y(b)}`)
 }
 
-const tabel=(head,rows)=>`<table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${head.length}">Belum ada data.</td></tr>`}</table>`;
+// judul kolom diawali huruf kapital; nama & uraian rata kiri, kolom lain rata tengah
+const judulKolom=h=>String(h).replace(/^status\s*\(.*\)$/i,'status').replace(/(^|[\s(\/])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(nisn|nis|nip)\b/gi,x=>x.toUpperCase());
+const KIRI=/^(nama|materi|kegiatan|catatan|tugas|tindak lanjut|mata pelajaran|aspek)/i;
+const rata2=h=>KIRI.test(h)?'ki':/^no\.?$/i.test(h)?'tg no':'tg';
+const tabel=(head,rows)=>`<table><tr>${head.map(h=>`<th class="${rata2(h)}">${esc(judulKolom(h))}</th>`).join('')}</tr>${rows.length?rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${rata2(head[i])}">${c}</td>`).join('')}</tr>`).join(''):`<tr><td class="tg" colspan="${head.length}">Belum ada data.</td></tr>`}</table>`;
+// tabel dari file Word (panduan & lampiran)
+function rapikanDoc(){document.querySelectorAll('.doc table').forEach(t=>{const h=[...t.rows[0].cells].map(c=>c.textContent.trim());
+ [...t.rows].slice(1).forEach(r=>[...r.cells].forEach((c,i)=>{if(/^(no|pekan|bab|kode|waktu|skor|jumlah|persentase|tanggal|selesai)/i.test(h[i]||''))c.style.textAlign='center'}))})}
 
 /* ---------- presensi ---------- */
 async function presensi(){
@@ -281,7 +293,7 @@ async function rrata(){
 async function dok(){DOK=DOK||await run('dokumen',T);
  const ganti=h=>h.replaceAll('SMA Negeri 1 Pronojiwo',()=>esc(set('nama sekolah'))).replaceAll('Kendar Yusanto, S.Pd.',()=>esc(PRO['nama guru']||'....................')).replaceAll('2026/2027',()=>esc(set('tahun pelajaran'))).replaceAll('Semester Genap',()=>'Semester '+esc(set('semester')));
  return{panduan:ganti(DOK.panduan),lampiran:DOK.lampiran.map(x=>({judul:x.judul,html:ganti(x.html)}))}}
-async function panduan(){const k=K,d=await dok();hal(k,`<div class="bar">${tombolCetak}</div>`+lembar('Panduan Pemetaan dan Deteksi Awal',d.panduan,false))}
+async function panduan(){const k=K,d=await dok();hal(k,`<div class="bar">${tombolCetak}</div>`+lembar('Panduan Pemetaan dan Deteksi Awal',d.panduan,false));rapikanDoc()}
 let LP=0;
 async function lampiran(){
  const k=K,d=await dok(),L=d.lampiran[LP],no=(L.judul.match(/LAMPIRAN\s+(\w+)/i)||[])[1];let isi=L.html,tambah='';
@@ -300,7 +312,7 @@ async function lampiran(){
    isi=isi.replace(/<table>.*?<\/table>/s,()=>ringkas).replaceAll('X-.......',esc(F.kelas))
   }
  }
- hal(k,`<div class="bar"><select onchange="LP=+this.value;go(K)">${d.lampiran.map((x,i)=>`<option value="${i}" ${i==LP?'selected':''}>${esc(x.judul)}</option>`).join('')}</select>${tambah}${tombolCetak}</div>`+lembar(set('mata pelajaran')+' – Semester '+set('semester')+' '+set('tahun pelajaran'),isi,no=='3'||no=='5'))
+ hal(k,`<div class="bar"><select onchange="LP=+this.value;go(K)">${d.lampiran.map((x,i)=>`<option value="${i}" ${i==LP?'selected':''}>${esc(x.judul)}</option>`).join('')}</select>${tambah}${tombolCetak}</div>`+lembar(set('mata pelajaran')+' – Semester '+set('semester')+' '+set('tahun pelajaran'),isi,no=='3'||no=='5'));rapikanDoc()
 }
 
 /* ---------- pengaturan ---------- */
