@@ -125,7 +125,10 @@ function objek(d){const i={};for(const k in POLA)i[k]=d.head.findIndex(h=>POLA[k
  return d.rows.map(o=>{const r={id:o.id};d.head.forEach((h,j)=>r[h.toLowerCase()]=o.v[j]);for(const k in i)if(i[k]>=0)r[k]=o.v[i[k]];return r})}
 const ambil=async k=>objek(await baca(k));
 const urut=(a,b)=>a.nama.localeCompare(b.nama);
-const siswaKelas=()=>SIS.filter(s=>s.kelas==F.kelas).sort(urut);
+const siswaKelas=()=>SIS.filter(s=>F.kelas?s.kelas==F.kelas:s.kelas).sort((a,b)=>KLS.indexOf(a.kelas)-KLS.indexOf(b.kelas)||urut(a,b));
+const milik=(r,s)=>r.nama==s.nama&&r.kelas==s.kelas;
+// kolom Kelas hanya muncul bila semua kelas ditampilkan
+const kKls=()=>F.kelas?[]:['Kelas'],iKls=s=>F.kelas?[]:[esc(s.kelas)];
 async function muatSiswa(){SIS=await ambil('siswa')}
 async function muatProfil(){PRO=(await ambil('atur')).pop()||{};terapkan()}
 function terapkan(){
@@ -133,7 +136,7 @@ function terapkan(){
  $('hj').textContent=$('lj').textContent=j;$('hs').textContent=$('ls').textContent=s;document.title=j+' – '+s;
  const kelas=daftar('daftar kelas');SIS.forEach(x=>{if(x.kelas&&!kelas.includes(x.kelas))kelas.push(x.kelas)});KLS.splice(0,KLS.length,...kelas);
  BAB.splice(0,BAB.length,...unik(daftar('daftar bab').map(namaBab)));
- if(!KLS.includes(F.kelas))F.kelas=KLS[0];
+ if(F.kelas&&!KLS.includes(F.kelas))F.kelas=KLS[0];
  try{localStorage.setItem('tulisan',JSON.stringify([j,s]))}catch(e){}
 }
 try{const t=JSON.parse(localStorage.getItem('tulisan'));if(t){$('lj').textContent=t[0];$('ls').textContent=t[1]}}catch(e){}
@@ -149,8 +152,15 @@ if(!r)return alert('Username atau kata sandi salah');
  await Promise.all([muatSiswa(),muatProfil()]);
  if(r.versi!==5)alert('Code.gs di Apps Script belum versi terbaru. Tempel Code.gs yang baru lalu Deploy versi baru.');
  $('nm').textContent=PRO['nama guru']||r.nama;
- $('nv').innerHTML=MENU.map(g=>`<h4>${g[0]}</h4>`+g[1].map(m=>`<button id="n${m[0]}" onclick="go('${m[0]}')">${esc(m[1])}</button>`).join('')).join('');
+ $('nv').innerHTML=MENU.map(g=>`<h4>${g[0]}</h4>`+g[1].map(m=>`<button id="n${m[0]}" onclick="buka('${m[0]}')">${esc(m[1])}</button>`).join('')).join('');
  cetakSet();await go('presensi');muatLatar()
+}
+const AWAL_SEMUA=['inilai','iujian','rjurnal','rpresensi','rnilai','rrata'];
+let kelasTerakhir='';
+function buka(k){
+ if(F.kelas)kelasTerakhir=F.kelas;
+ F.kelas=AWAL_SEMUA.includes(k)?'':kelasTerakhir||KLS[0];
+ return go(k)
 }
 function menu(x){$('nv').classList.toggle('buka',x)}
 async function go(k){
@@ -164,6 +174,7 @@ function hal(k,html){if(k==K)$('v').innerHTML=`<h2>${esc(JUDUL[k])}</h2>`+html;r
 const opsi=(a,x)=>a.map(y=>`<option value="${esc(y)}" ${y==x?'selected':''}>${esc(y||'-')}</option>`).join('');
 const pilih=(key,a)=>`<select onchange="F.${key}=this.value;go(K)">${opsi(a,F[key])}</select>`;
 const pKelas=()=>pilih('kelas',KLS);
+const pKelasSemua=()=>`<select onchange="F.kelas=this.value;go(K)"><option value="">Semua Kelas</option>${opsi(KLS,F.kelas)}</select>`;
 const pBulan=()=>`<label style="color:#fff;margin:0">Bulan</label><input type="month" value="${F.bln}" onchange="F.bln=this.value;go(K)">`;
 const pTgl=()=>`<input type="date" value="${F.tgl||hariIni()}" onchange="F.tgl=this.value;go(K)">`;
 
@@ -232,12 +243,13 @@ async function tambahBab(){
 }
 let BABLAMA={};
 async function nilaiInput(ujian){
+ if(!F.kelas)return hal(K,`<div class="bar">${pKelasSemua()}</div><div class="k">Pilih kelas terlebih dahulu untuk mengisi nilai.</div>`);
  const k=K,N=await ambil('nilai'),jenis=ujian?UJ:F.jenis,babs=ujian?[]:await daftarBab(N),lama={};
  if(!ujian&&!babs.includes(F.bab))F.bab=babs[0]||'';
  const bab=ujian?'':F.bab;BABLAMA={};
  N.filter(r=>r.kelas==F.kelas&&r.jenis==jenis&&(ujian||namaBab(r.bab)==bab)&&(!r.periode||r.periode==periodeIni())).sort((a,b)=>(a.periode?1:0)-(b.periode?1:0)).forEach(r=>{lama[r.nama]=r.nilai;if(!ujian)BABLAMA[r.nama]=r.bab});
  const pilihan=ujian?'':pilih('jenis',['Tugas','Praktik'])+(babs.length?pilih('bab',babs):'')+(kelasX(F.kelas)?'':'<button class="b" onclick="tambahBab()">+ Tambah Bab</button>');
- hal(k,`<div class="bar">${pKelas()}${pilihan}${pTgl()}</div>`+(ujian||bab?`<div class="w">${tabel(['No','Nama siswa','Nilai (0–100)'],siswaKelas().map((s,i)=>[i+1,esc(s.nama),`<input class="nl" type="number" min="0" max="100" data-n="${esc(s.nama)}" value="${esc(lama[s.nama])}">`]))}</div><p><button class="b a" onclick="simpanNilai(${ujian})">Simpan Nilai</button></p>`:`<div class="k">Belum ada bab untuk kelas ${esc(F.kelas)}. Tekan "+ Tambah Bab".</div>`))
+ hal(k,`<div class="bar">${pKelasSemua()}${pilihan}${pTgl()}</div>`+(ujian||bab?`<div class="w">${tabel(['No','Nama siswa','Nilai (0–100)'],siswaKelas().map((s,i)=>[i+1,esc(s.nama),`<input class="nl" type="number" min="0" max="100" data-n="${esc(s.nama)}" value="${esc(lama[s.nama])}">`]))}</div><p><button class="b a" onclick="simpanNilai(${ujian})">Simpan Nilai</button></p>`:`<div class="k">Belum ada bab untuk kelas ${esc(F.kelas)}. Tekan "+ Tambah Bab".</div>`))
 }
 async function simpanNilai(ujian){
  const tanggal=F.tgl||hariIni(),isi=[...document.querySelectorAll('.nl')];
@@ -289,33 +301,33 @@ async function ljadwal(){
  hal(k,`<div class="bar">${tombolCetak}</div>`+lembar('Jadwal Mengajar',hari.length?hari.map(blok).join(''):'<p>Belum ada jadwal.</p>',true,'Semester '+set('semester')+' tahun pelajaran '+set('tahun pelajaran')))
  if(k==K)$('v').querySelector('h2').textContent='Jadwal Mengajar Saya'
 }
-const judulRekap=x=>`Rekap ${x} Kelas ${F.kelas}`;
+const judulRekap=x=>`Rekap ${x} ${F.kelas?'Kelas '+F.kelas:'Semua Kelas'}`;
 async function rjurnal(){
- const k=K,d=await baca('jurnal'),J=objek(d).filter(r=>r.kelas==F.kelas&&dalam(r)).sort((a,b)=>String(a.tanggal).localeCompare(b.tanggal));
- const kol=d.head.map(h=>h.toLowerCase()).filter(h=>h!='timestamp'&&!POLA.kelas.test(h));
+ const k=K,d=await baca('jurnal'),J=objek(d).filter(r=>(!F.kelas||r.kelas==F.kelas)&&dalam(r)).sort((a,b)=>String(a.tanggal).localeCompare(b.tanggal));
+ const kol=d.head.map(h=>h.toLowerCase()).filter(h=>h!='timestamp'&&!(F.kelas&&POLA.kelas.test(h)));
  if(!kol.includes('kegiatan'))kol.push('kegiatan');
- hal(k,`<div class="bar">${pKelas()}${pPeriode('Semua tanggal')}${tombolCetak}</div>`+lembar(judulRekap('Jurnal Mengajar'),tabel(['No',...kol],J.map((r,i)=>[i+1,...kol.map(h=>esc(POLA.tanggal.test(h)?tglIndo(r[h]):r[h]))])),true,teksPeriode(J)))
+ hal(k,`<div class="bar">${pKelasSemua()}${pPeriode('Semua tanggal')}${tombolCetak}</div>`+lembar(judulRekap('Jurnal Mengajar'),tabel(['No',...kol],J.map((r,i)=>[i+1,...kol.map(h=>esc(POLA.tanggal.test(h)?tglIndo(r[h]):r[h]))])),true,teksPeriode(J)))
 }
 async function rpresensi(){
- const k=K,P=(await ambil('presensi')).filter(r=>r.kelas==F.kelas&&dalam(r));
- const rows=siswaKelas().map((s,i)=>{const m=P.filter(r=>r.nama==s.nama),n=ST.map(x=>m.filter(r=>String(r.status).toLowerCase()==x).length);return[i+1,esc(s.nama),...n,m.length?Math.round(n[0]/m.length*100)+'%':'-']});
- hal(k,`<div class="bar">${pKelas()}${pPeriode('Semua tanggal')}${tombolCetak}</div>`+lembar(judulRekap('Presensi'),tabel(['No','Nama siswa','Hadir','Izin','Sakit','Alpa','% Hadir'],rows),true,teksPeriode(P)))
+ const k=K,P=(await ambil('presensi')).filter(r=>(!F.kelas||r.kelas==F.kelas)&&dalam(r));
+ const rows=siswaKelas().map((s,i)=>{const m=P.filter(r=>milik(r,s)),n=ST.map(x=>m.filter(r=>String(r.status).toLowerCase()==x).length);return[i+1,esc(s.nama),...iKls(s),...n,m.length?Math.round(n[0]/m.length*100)+'%':'-']});
+ hal(k,`<div class="bar">${pKelasSemua()}${pPeriode('Semua tanggal')}${tombolCetak}</div>`+lembar(judulRekap('Presensi'),tabel(['No','Nama siswa',...kKls(),'Hadir','Izin','Sakit','Alpa','% Hadir'],rows),true,teksPeriode(P)))
 }
 const rata=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const fn=x=>x==null?'-':`<span class="${x<+set('kkm')?'m':''}">${Math.round(x*10)/10}</span>`;
 const angka=r=>r.map(x=>parseFloat(String(x.nilai).replace(',','.'))).filter(x=>!isNaN(x));
 // pilihan "Semester ini" hanya memakai semester & tahun pelajaran di Pengaturan
-async function nilaiKelas(){return(await ambil('nilai')).filter(r=>r.kelas==F.kelas&&(F.mode=='semua'?!r.periode||r.periode==periodeIni():dalam(r))).map(r=>({...r,bab:namaBab(r.bab)}))}
+async function nilaiKelas(){return(await ambil('nilai')).filter(r=>(!F.kelas||r.kelas==F.kelas)&&(F.mode=='semua'?!r.periode||r.periode==periodeIni():dalam(r))).map(r=>({...r,bab:namaBab(r.bab)}))}
 const urutBab=(a,b)=>((BAB.indexOf(a)+1||99)-(BAB.indexOf(b)+1||99))||a.localeCompare(b);
 async function rnilai(){
  const k=K,N=await nilaiKelas(),nama=r=>[r.jenis,r.bab].filter(Boolean).join(' ')||'Nilai',kol=[...new Set(N.map(nama))].sort();
- const rows=siswaKelas().map((s,i)=>[i+1,esc(s.nama),...kol.map(c=>fn(rata(angka(N.filter(r=>r.nama==s.nama&&nama(r)==c)))))]);
- hal(k,`<div class="bar">${pKelas()}${pPeriode('Semester ini')}${tombolCetak}</div>`+lembar(judulRekap('Nilai'),tabel(['No','Nama siswa',...kol],rows),true,teksPeriode(N)))
+ const rows=siswaKelas().map((s,i)=>[i+1,esc(s.nama),...iKls(s),...kol.map(c=>fn(rata(angka(N.filter(r=>milik(r,s)&&nama(r)==c)))))]);
+ hal(k,`<div class="bar">${pKelasSemua()}${pPeriode('Semester ini')}${tombolCetak}</div>`+lembar(judulRekap('Nilai'),tabel(['No','Nama siswa',...kKls(),...kol],rows),true,teksPeriode(N)))
 }
 async function rrata(){
  const k=K,N=await nilaiKelas(),harian=N.filter(r=>r.jenis!=UJ),bu=Math.min(100,Math.max(0,+set('bobot ujian')||0))/100,babs=unik(harian.map(r=>r.bab||'Lain')).sort(urutBab);
- const rows=siswaKelas().map((s,i)=>{const m=harian.filter(r=>r.nama==s.nama),pb=babs.map(b=>rata(angka(m.filter(r=>(r.bab||'Lain')==b)))),rb=rata(pb.filter(x=>x!=null)),us=rata(angka(N.filter(r=>r.nama==s.nama&&r.jenis==UJ)));return[i+1,esc(s.nama),...pb.map(fn),fn(rb),fn(us),fn(rb==null||us==null?null:rb*(1-bu)+us*bu)]});
- hal(k,`<div class="bar">${pKelas()}${pPeriode('Semester ini')}${tombolCetak}</div>`+lembar(judulRekap('Rataan Akumulasi'),tabel(['No','Nama siswa',...babs,'Rata-rata bab','Ujian Semester','Nilai Akhir'],rows)+`<p>Nilai Akhir = rata-rata bab × ${Math.round((1-bu)*100)}% + ujian semester × ${Math.round(bu*100)}%. Merah: di bawah ${esc(set('kkm'))}.</p>`,true,teksPeriode(N)))
+ const rows=siswaKelas().map((s,i)=>{const m=harian.filter(r=>milik(r,s)),pb=babs.map(b=>rata(angka(m.filter(r=>(r.bab||'Lain')==b)))),rb=rata(pb.filter(x=>x!=null)),us=rata(angka(N.filter(r=>milik(r,s)&&r.jenis==UJ)));return[i+1,esc(s.nama),...iKls(s),...pb.map(fn),fn(rb),fn(us),fn(rb==null||us==null?null:rb*(1-bu)+us*bu)]});
+ hal(k,`<div class="bar">${pKelasSemua()}${pPeriode('Semester ini')}${tombolCetak}</div>`+lembar(judulRekap('Rataan Akumulasi'),tabel(['No','Nama siswa',...kKls(),...babs,'Rata-rata bab','Ujian Semester','Nilai Akhir'],rows)+`<p>Nilai Akhir = rata-rata bab × ${Math.round((1-bu)*100)}% + ujian semester × ${Math.round(bu*100)}%. Merah: di bawah ${esc(set('kkm'))}.</p>`,true,teksPeriode(N)))
 }
 
 /* ---------- panduan & lampiran ---------- */
